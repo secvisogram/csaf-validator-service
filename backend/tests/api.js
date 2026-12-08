@@ -12,8 +12,16 @@ import * as schemaTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/schemaT
 import * as mandatoryTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/mandatoryTests.js'
 import * as recommendedTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/recommendedTests.js'
 import * as informativeTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/informativeTests.js'
+import * as basic21 from '@secvisogram/csaf-validator-lib/csaf_2_1/basic.js'
+import * as extended21 from '@secvisogram/csaf-validator-lib/csaf_2_1/extended.js'
+import * as full21 from '@secvisogram/csaf-validator-lib/csaf_2_1/full.js'
+import * as externalRequestFree21 from '@secvisogram/csaf-validator-lib/csaf_2_1/externalRequestFree.js'
+import * as nonExternalRequestFree21 from '@secvisogram/csaf-validator-lib/csaf_2_1/nonExternalRequestFree.js'
 import { getConfig } from './shared/configData.js'
-import { getValidSampleDocuments } from './shared/sampleDocumentsData.js'
+import {
+  getValidSampleDocuments,
+  getValidSampleDocuments21,
+} from './shared/sampleDocumentsData.js'
 
 const agent = new Agent({
   keepAliveTimeout: 10,
@@ -40,6 +48,34 @@ const presets = {
   extended: Object.values(extended),
   full: Object.values(full),
 }
+
+/** @type {Record<string, Parameters<typeof validate>[0][number]>} */
+const tests21 = Object.fromEntries(
+  /** @type {Array<[string, any]>} */ (Object.entries(schemaTests21))
+    .concat(Object.entries(mandatoryTests21))
+    .concat(Object.entries(recommendedTests21))
+    .concat(Object.entries(informativeTests21))
+)
+
+/** @type {Record<string, Parameters<typeof validate>[0]>} */
+const presets21 = {
+  schema: Object.values(schemaTests21),
+  mandatory: Object.values(mandatoryTests21),
+  recommended: Object.values(recommendedTests21),
+  informative: Object.values(informativeTests21),
+  basic: Object.values(basic21),
+  extended: Object.values(extended21),
+  full: Object.values(full21),
+  externalRequestFree: Object.values(externalRequestFree21),
+  nonExternalRequestFree: Object.values(nonExternalRequestFree21),
+}
+
+const testsOnlyInNonExternalRequestFree = [
+  'recommendedTest_6_2_55',
+  'informativeTest_6_3_6',
+  'informativeTest_6_3_7',
+  'informativeTest_6_3_24',
+]
 
 describe('API', function () {
   describe('GET /api/v1/tests', function () {
@@ -415,6 +451,115 @@ describe('API', function () {
       expect(body.message).to.equal(
         "Test 'recommendedTest_6_2_55' is not available for CSAF version 2.0; " +
           "Presets 'externalRequestFree', 'nonExternalRequestFree' are not available for CSAF version 2.0"
+      )
+    })
+
+    describe('with a CSAF 2.1 document', function () {
+      const sampleDocument21 = getValidSampleDocuments21()[0]
+      // The spell check tests in these presets need a hunspell dictionary for
+      // the document language, so they run on a document without `lang`.
+      const minimalDocument21 = { document: { csaf_version: '2.1' } }
+
+      for (const presetName of ['schema', 'mandatory']) {
+        it(`valid sample passes the ${presetName} preset`, async function () {
+          const { status, body } = await postValidate(sampleDocument21, [
+            { type: 'preset', name: presetName },
+          ])
+          expect(status).to.equal(200)
+          expect(body.csafVersion).to.equal('2.1')
+          expect(body.isValid).to.equal(true)
+        })
+      }
+
+      it('runs 2.1 recommended tests for the recommended preset', async function () {
+        const { body } = await postValidate(sampleDocument21, [
+          { type: 'preset', name: 'recommended' },
+        ])
+        const names = body.tests.map((/** @type {any} */ t) => t.name)
+        expect(names).to.not.be.empty
+        expect(
+          names.every((/** @type {string} */ n) =>
+            n.startsWith('recommendedTest_')
+          )
+        ).to.equal(true)
+      })
+
+      it('externalRequestFree runs without the request-based tests', async function () {
+        const { status, body } = await postValidate(minimalDocument21, [
+          { type: 'preset', name: 'externalRequestFree' },
+        ])
+        expect(status).to.equal(200)
+        const names = body.tests.map((/** @type {any} */ t) => t.name)
+        expect(names).to.not.be.empty
+        for (const excluded of testsOnlyInNonExternalRequestFree) {
+          expect(names).to.not.include(excluded)
+        }
+      })
+
+      it('nonExternalRequestFree runs only the request-based tests', async function () {
+        const { status, body } = await postValidate(minimalDocument21, [
+          { type: 'preset', name: 'nonExternalRequestFree' },
+        ])
+        expect(status).to.equal(200)
+        const names = body.tests.map((/** @type {any} */ t) => t.name)
+        expect(names).to.not.be.empty
+        for (const name of names) {
+          expect(testsOnlyInNonExternalRequestFree).to.include(name)
+        }
+      })
+
+      for (const [name, test] of Object.entries(tests21)) {
+        it(`test=${name} matches the library`, async function () {
+          const doc = { document: { csaf_version: '2.1' } }
+          const { status, body } = await postValidate(doc, [
+            { type: 'test', name },
+          ])
+          expect(status).to.equal(200)
+          const result = await validate([test], doc)
+          expect(body).to.deep.equal({
+            csafVersion: '2.1',
+            ...result,
+            tests: result.tests.map((t) => ({
+              ...t,
+              errors: t.errors.map((e) => ({
+                instancePath: e.instancePath,
+                message: e.message,
+              })),
+            })),
+          })
+        })
+      }
+
+      for (const [name, preset] of Object.entries(presets21)) {
+        it(`preset=${name} matches the library`, async function () {
+          const doc = { document: { csaf_version: '2.1' } }
+          const { status, body } = await postValidate(doc, [
+            { type: 'preset', name },
+          ])
+          expect(status).to.equal(200)
+          const result = await validate(preset, doc)
+          expect(body).to.deep.equal({
+            csafVersion: '2.1',
+            ...result,
+            tests: result.tests.map((t) => ({
+              ...t,
+              errors: t.errors.map((e) => ({
+                instancePath: e.instancePath,
+                message: e.message,
+              })),
+            })),
+          })
+        })
+      }
+    })
+
+    it('rejects a test that only exists in CSAF 2.1 on a 2.0 document', async function () {
+      const { status, body } = await postValidate(csaf20Document, [
+        { type: 'test', name: 'recommendedTest_6_2_55' },
+      ])
+      expect(status).to.equal(400)
+      expect(body.message).to.equal(
+        "Test 'recommendedTest_6_2_55' is not available for CSAF version 2.0"
       )
     })
 
