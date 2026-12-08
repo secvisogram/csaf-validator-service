@@ -28,7 +28,31 @@
 
 ## About the project
 
-This is a service to validate documents against the [CSAF standard](https://docs.oasis-open.org/csaf/csaf/v2.0/csaf-v2.0.html). It uses the [csaf-validator-lib](https://github.com/secvisogram/csaf-validator-lib) under the hood which is included as an npm dependency.
+This is a service to validate documents against the CSAF standard ([CSAF 2.0](https://docs.oasis-open.org/csaf/csaf/v2.0/csaf-v2.0.html), [CSAF 2.1](https://docs.oasis-open.org/csaf/csaf/v2.1/csaf-v2.1.html)). It uses the [csaf-validator-lib](https://github.com/secvisogram/csaf-validator-lib) under the hood which is included as an npm dependency. CSAF 2.0 and (experimental) CSAF 2.1 documents are supported, see [CSAF versions](#csaf-versions).
+
+[(back to top)](#bsi-secvisogram-csaf-validator-service)
+
+## CSAF versions
+
+`POST /api/v1/validate` reads `document.csaf_version` of the submitted document. Exactly `"2.1"` selects the CSAF 2.1 tests. Everything else (missing document or field, non-string value, `"2.0"`, `"2.2"`, `"foo"`, ...) is validated against the CSAF 2.0 tests as before; the 2.0 schema test reports an invalid `csaf_version`. There is no request parameter to force a version.
+
+- Each version has its own tests and presets. Names are not aliased across versions.
+  - 2.0 presets: `schema`, `mandatory`, `optional`, `informative`, `basic`, `extended`, `full`
+  - 2.1 presets: `schema`, `mandatory`, `recommended`, `informative`, `basic`, `extended`, `full`, `externalRequestFree`, `nonExternalRequestFree`
+- `optional` is 2.0 only; `recommended`, `externalRequestFree` and `nonExternalRequestFree` are 2.1 only.
+- Requesting a test or preset that does not exist in the detected version returns `400`, e.g. `Test 'optionalTest_6_2_1' is not available for CSAF version 2.1`.
+- The `200` response contains `csafVersion` (`"2.0"` or `"2.1"`), the version that was actually used, so a fallback to 2.0 is visible.
+- `GET /api/v1/tests?version=2.1` lists the 2.1 tests (default `2.0`, other values return `400`). `externalRequestFree` and `nonExternalRequestFree` are composite presets and are not listed there.
+
+Example:
+
+```bash
+curl -X POST http://localhost:8082/api/v1/validate \
+  -H 'Content-Type: application/json' \
+  -d '{"tests":[{"type":"preset","name":"mandatory"}],"document":{"document":{"csaf_version":"2.1"}}}'
+```
+
+**CSAF 2.1 is experimental.** The library does not implement all 2.1 tests yet, see the [known issues of csaf-validator-lib](https://github.com/secvisogram/csaf-validator-lib#known-issues). `externalRequestFree` and `nonExternalRequestFree` only cover the tests the library implements: `externalRequestFree` is `basic` plus the implemented recommended and informative tests without 6.2.55, 6.3.6, 6.3.7 and 6.3.24, `nonExternalRequestFree` consists of those four tests.
 
 [(back to top)](#bsi-secvisogram-csaf-validator-service)
 
