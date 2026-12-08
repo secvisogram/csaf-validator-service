@@ -154,6 +154,7 @@ describe('API', function () {
               })),
             ],
             isValid: true,
+            csafVersion: '2.0',
           })
         })
       }
@@ -183,6 +184,7 @@ describe('API', function () {
           expect(res.statusCode).to.equal(200)
           const result = await validate([test], doc)
           expect(body).to.deep.equal({
+            csafVersion: '2.0',
             ...result,
             tests: result.tests.map((t) => ({
               ...t,
@@ -220,6 +222,7 @@ describe('API', function () {
           expect(res.statusCode).to.equal(200)
           const result = await validate(preset, doc)
           expect(body).to.deep.equal({
+            csafVersion: '2.0',
             ...result,
             tests: result.tests.map((t) => ({
               ...t,
@@ -270,9 +273,156 @@ describe('API', function () {
               },
             ],
             isValid: true,
+            csafVersion: '2.0',
           })
         })
       }
+    })
+  })
+
+  describe('POST /api/v1/validate CSAF version detection', function () {
+    /**
+     * @param {unknown} document
+     * @param {Array<{ type: 'test' | 'preset'; name: string }>} requestedTests
+     */
+    async function postValidate(document, requestedTests) {
+      const requestBody = JSON.stringify({ tests: requestedTests, document })
+      const res = await request(
+        'http://localhost:' + getConfig().port + '/api/v1/validate',
+        {
+          method: 'POST',
+          body: requestBody,
+          headers: {
+            'content-length': Buffer.byteLength(requestBody).toString(),
+            'content-type': 'application/json',
+          },
+        }
+      )
+      return {
+        status: res.statusCode,
+        body: /** @type {any} */ (await res.body.json()),
+      }
+    }
+
+    const schemaPreset = [
+      { type: /** @type {const} */ ('preset'), name: 'schema' },
+    ]
+
+    /** @type {Array<[string, unknown, string]>} */
+    const documentsAndExpectedVersions = [
+      ['csaf_version "2.1"', { document: { csaf_version: '2.1' } }, '2.1'],
+      ['csaf_version "2.0"', { document: { csaf_version: '2.0' } }, '2.0'],
+      ['no document', {}, '2.0'],
+      ['no csaf_version', { document: {} }, '2.0'],
+      ['numeric csaf_version', { document: { csaf_version: 2.1 } }, '2.0'],
+      ['csaf_version "2.2"', { document: { csaf_version: '2.2' } }, '2.0'],
+      ['csaf_version "3.0"', { document: { csaf_version: '3.0' } }, '2.0'],
+      ['csaf_version "foo"', { document: { csaf_version: 'foo' } }, '2.0'],
+      ['csaf_version "2.1.0"', { document: { csaf_version: '2.1.0' } }, '2.0'],
+      ['null document', { document: null }, '2.0'],
+      ['array document', { document: [{ csaf_version: '2.1' }] }, '2.0'],
+      ['string document', { document: '2.1' }, '2.0'],
+      ['number document', { document: 2.1 }, '2.0'],
+      ['null document.document', { document: { document: null } }, '2.0'],
+      ['array document.document', { document: { document: ['2.1'] } }, '2.0'],
+      ['string document.document', { document: { document: '2.1' } }, '2.0'],
+      ['number document.document', { document: { document: 2.1 } }, '2.0'],
+      ['array csaf_version', { document: { csaf_version: ['2.1'] } }, '2.0'],
+      ['object csaf_version', { document: { csaf_version: {} } }, '2.0'],
+    ]
+    for (const [
+      label,
+      document,
+      expectedVersion,
+    ] of documentsAndExpectedVersions) {
+      it(`reports csafVersion ${expectedVersion} for ${label}`, async function () {
+        const { status, body } = await postValidate(document, schemaPreset)
+        expect(status).to.equal(200)
+        expect(body.csafVersion).to.equal(expectedVersion)
+      })
+    }
+
+    it('runs the CSAF 2.1 tests on a 2.1 document', async function () {
+      const { body } = await postValidate(
+        { document: { csaf_version: '2.1' } },
+        [{ type: 'preset', name: 'recommended' }]
+      )
+      expect(body.tests.map((/** @type {any} */ t) => t.name)).to.deep.equal(
+        Object.keys(recommendedTests21)
+      )
+    })
+
+    const csaf21Document = { document: { csaf_version: '2.1' } }
+
+    it('runs a 2.1 test only once when requested twice', async function () {
+      const { status, body } = await postValidate(csaf21Document, [
+        { type: 'test', name: 'mandatoryTest_6_1_1' },
+        { type: 'test', name: 'mandatoryTest_6_1_1' },
+        { type: 'preset', name: 'mandatory' },
+      ])
+      expect(status).to.equal(200)
+      const names = body.tests.map((/** @type {any} */ t) => t.name)
+      expect(names).to.deep.equal(Object.keys(mandatoryTests21))
+    })
+    const csaf20Document = { document: { csaf_version: '2.0' } }
+
+    it('rejects an unavailable preset with 400', async function () {
+      const { status, body } = await postValidate(csaf21Document, [
+        { type: 'preset', name: 'optional' },
+      ])
+      expect(status).to.equal(400)
+      expect(body).to.deep.equal({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: "Preset 'optional' is not available for CSAF version 2.1",
+      })
+    })
+
+    it('rejects an unavailable test with 400', async function () {
+      const { status, body } = await postValidate(csaf21Document, [
+        { type: 'test', name: 'optionalTest_6_2_1' },
+      ])
+      expect(status).to.equal(400)
+      expect(body.message).to.equal(
+        "Test 'optionalTest_6_2_1' is not available for CSAF version 2.1"
+      )
+    })
+
+    for (const name of [
+      'recommended',
+      'externalRequestFree',
+      'nonExternalRequestFree',
+    ]) {
+      it(`rejects the 2.1-only preset ${name} on a 2.0 document`, async function () {
+        const { status, body } = await postValidate(csaf20Document, [
+          { type: 'preset', name },
+        ])
+        expect(status).to.equal(400)
+        expect(body.message).to.equal(
+          `Preset '${name}' is not available for CSAF version 2.0`
+        )
+      })
+    }
+
+    it('names every offending name and rejects mixed requests as a whole', async function () {
+      const { status, body } = await postValidate(csaf20Document, [
+        { type: 'test', name: 'mandatoryTest_6_1_1' },
+        { type: 'test', name: 'recommendedTest_6_2_55' },
+        { type: 'preset', name: 'externalRequestFree' },
+        { type: 'preset', name: 'nonExternalRequestFree' },
+      ])
+      expect(status).to.equal(400)
+      expect(body.message).to.equal(
+        "Test 'recommendedTest_6_2_55' is not available for CSAF version 2.0; " +
+          "Presets 'externalRequestFree', 'nonExternalRequestFree' are not available for CSAF version 2.0"
+      )
+    })
+
+    it('rejects names unknown in both versions through the schema', async function () {
+      const { status } = await postValidate(csaf21Document, [
+        { type: 'test', name: 'doesNotExist' },
+      ])
+      expect(status).to.equal(400)
     })
   })
 
