@@ -32,7 +32,15 @@ interface Result {
   infos: Array<{ message: string; instancePath: string }>
 }
 
+export interface ErrorBody {
+  statusCode: 400
+  error: string
+  message: string
+}
+
 export interface ResponseBody {
+  /** The CSAF version the document was validated against. */
+  csafVersion: import('../registries.js').CsafVersion
   /** Each entry corresponds to one resolved test, keyed by the test function name. */
   tests: Array<{ name: string } & Result>
   /**
