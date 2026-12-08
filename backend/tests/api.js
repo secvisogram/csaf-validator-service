@@ -8,6 +8,10 @@ import * as basic from '@secvisogram/csaf-validator-lib/basic.js'
 import * as extended from '@secvisogram/csaf-validator-lib/extended.js'
 import * as full from '@secvisogram/csaf-validator-lib/full.js'
 import validate from '@secvisogram/csaf-validator-lib/validate.js'
+import * as schemaTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/schemaTests.js'
+import * as mandatoryTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/mandatoryTests.js'
+import * as recommendedTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/recommendedTests.js'
+import * as informativeTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/informativeTests.js'
 import { getConfig } from './shared/configData.js'
 import { getValidSampleDocuments } from './shared/sampleDocumentsData.js'
 
@@ -270,5 +274,64 @@ describe('API', function () {
         })
       }
     })
+  })
+
+  describe('GET /api/v1/tests?version=', function () {
+    /** @param {string} query */
+    async function getTests(query) {
+      const res = await request(
+        'http://localhost:' + getConfig().port + '/api/v1/tests' + query
+      )
+      return {
+        status: res.statusCode,
+        body: /** @type {any} */ (await res.body.json()),
+      }
+    }
+
+    it('defaults to 2.0', async function () {
+      const withoutVersion = await getTests('')
+      const explicitVersion = await getTests('?version=2.0')
+      expect(explicitVersion.status).to.equal(200)
+      expect(explicitVersion.body).to.deep.equal(withoutVersion.body)
+    })
+
+    it('lists the 2.1 tests with atomic presets only', async function () {
+      const { status, body } = await getTests('?version=2.1')
+      expect(status).to.equal(200)
+      expect(body).to.deep.equal(
+        Object.keys(schemaTests21)
+          .map((name) => ({ name, preset: 'schema' }))
+          .concat(
+            Object.keys(mandatoryTests21).map((name) => ({
+              name,
+              preset: 'mandatory',
+            })),
+            Object.keys(recommendedTests21).map((name) => ({
+              name,
+              preset: 'recommended',
+            })),
+            Object.keys(informativeTests21).map((name) => ({
+              name,
+              preset: 'informative',
+            }))
+          )
+      )
+      const presetNames = new Set(body.map((/** @type {any} */ t) => t.preset))
+      expect(presetNames).to.deep.equal(
+        new Set(['schema', 'mandatory', 'recommended', 'informative'])
+      )
+    })
+
+    for (const invalidVersion of ['2.2', '3.0', 'foo', '', '2.1.0']) {
+      it(`returns 400 for version=${JSON.stringify(
+        invalidVersion
+      )}`, async function () {
+        const { status, body } = await getTests('?version=' + invalidVersion)
+        expect(status).to.equal(400)
+        expect(body.statusCode).to.equal(400)
+        expect(body.error).to.equal('Bad Request')
+        expect(body.message).to.be.a('string')
+      })
+    }
   })
 })
