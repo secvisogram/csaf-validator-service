@@ -4,6 +4,8 @@
 
 - [About the project](#about-the-project)
 - [Requirements](#requirements)
+- [CSAF versions](#csaf-versions)
+- [Requirements](#requirements)
 - [Getting started](#getting-started)
   - [Quick start with npm](#quick-start-with-npm)
   - [Quick start with docker](#quick-start-with-docker)
@@ -34,7 +36,7 @@ This is a service to validate documents against the CSAF standard ([CSAF 2.0](ht
 
 ## CSAF versions
 
-`POST /api/v1/validate` reads `document.csaf_version` of the submitted document. Exactly `"2.1"` selects the CSAF 2.1 tests. Everything else (missing document or field, non-string value, `"2.0"`, `"2.2"`, `"foo"`, ...) is validated against the CSAF 2.0 tests as before; the 2.0 schema test reports an invalid `csaf_version`. There is no request parameter to force a version.
+`POST /api/v1/validate` reads the JSON pointer `/document/csaf_version` of the submitted CSAF document, i.e. `csaf_version` inside the `document` object of the request's `document` property (`request.document.document.csaf_version`). Exactly `"2.1"` selects the CSAF 2.1 tests. Everything else (missing `document.document` or `csaf_version`, non-string value, `"2.0"`, `"2.2"`, `"foo"`, ...) is validated against the CSAF 2.0 tests as before; the 2.0 schema test reports an invalid `csaf_version`. There is no request parameter to force a version.
 
 - Each version has its own tests and presets. Names are not aliased across versions.
   - 2.0 presets: `schema`, `mandatory`, `optional`, `informative`, `basic`, `extended`, `full`
