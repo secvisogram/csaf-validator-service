@@ -13,6 +13,7 @@ import * as mandatoryTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/mand
 import * as recommendedTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/recommendedTests.js'
 import * as informativeTests21 from '@secvisogram/csaf-validator-lib/csaf_2_1/informativeTests.js'
 import { getConfig } from './shared/configData.js'
+import { detectCsafVersion } from '../lib/app/registries.js'
 import { getValidSampleDocuments } from './shared/sampleDocumentsData.js'
 
 const agent = new Agent({
@@ -319,10 +320,14 @@ describe('API', function () {
       ['csaf_version "3.0"', { document: { csaf_version: '3.0' } }, '2.0'],
       ['csaf_version "foo"', { document: { csaf_version: 'foo' } }, '2.0'],
       ['csaf_version "2.1.0"', { document: { csaf_version: '2.1.0' } }, '2.0'],
-      ['null document', { document: null }, '2.0'],
-      ['array document', { document: [{ csaf_version: '2.1' }] }, '2.0'],
-      ['string document', { document: '2.1' }, '2.0'],
-      ['number document', { document: 2.1 }, '2.0'],
+      ['null document property', { document: null }, '2.0'],
+      [
+        'array document property',
+        { document: [{ csaf_version: '2.1' }] },
+        '2.0',
+      ],
+      ['string document property', { document: '2.1' }, '2.0'],
+      ['number document property', { document: 2.1 }, '2.0'],
       ['null document.document', { document: { document: null } }, '2.0'],
       ['array document.document', { document: { document: ['2.1'] } }, '2.0'],
       ['string document.document', { document: { document: '2.1' } }, '2.0'],
@@ -339,6 +344,20 @@ describe('API', function () {
         const { status, body } = await postValidate(document, schemaPreset)
         expect(status).to.equal(200)
         expect(body.csafVersion).to.equal(expectedVersion)
+      })
+    }
+
+    for (const [label, document, expectedVersion] of [
+      ...documentsAndExpectedVersions,
+      ['null', null, '2.0'],
+      ['array', [], '2.0'],
+      ['string', '2.1', '2.0'],
+      ['number', 2.1, '2.0'],
+      ['boolean', true, '2.0'],
+      ['undefined', undefined, '2.0'],
+    ]) {
+      it(`detectCsafVersion returns ${expectedVersion} for ${label}`, function () {
+        expect(detectCsafVersion(document)).to.equal(expectedVersion)
       })
     }
 
@@ -380,6 +399,17 @@ describe('API', function () {
 
     it('rejects an unavailable test with 400', async function () {
       const { status, body } = await postValidate(csaf21Document, [
+        { type: 'test', name: 'optionalTest_6_2_1' },
+      ])
+      expect(status).to.equal(400)
+      expect(body.message).to.equal(
+        "Test 'optionalTest_6_2_1' is not available for CSAF version 2.1"
+      )
+    })
+
+    it('names a repeated unavailable name only once', async function () {
+      const { status, body } = await postValidate(csaf21Document, [
+        { type: 'test', name: 'optionalTest_6_2_1' },
         { type: 'test', name: 'optionalTest_6_2_1' },
       ])
       expect(status).to.equal(400)
