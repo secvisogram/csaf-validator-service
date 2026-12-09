@@ -210,10 +210,11 @@ export default async function (fastify) {
       ]
         .filter(({ unavailable }) => unavailable.length > 0)
         .map(({ kind, unavailable }) => {
-          const names = unavailable.map(({ name }) => `'${name}'`).join(', ')
-          const verb = unavailable.length === 1 ? 'is' : 'are'
+          const uniqueNames = [...new Set(unavailable.map(({ name }) => name))]
+          const names = uniqueNames.map((name) => `'${name}'`).join(', ')
+          const verb = uniqueNames.length === 1 ? 'is' : 'are'
           return `${kind}${
-            unavailable.length === 1 ? '' : 's'
+            uniqueNames.length === 1 ? '' : 's'
           } ${names} ${verb} not available for CSAF version ${csafVersion}`
         })
       if (unavailableMessages.length > 0) {
