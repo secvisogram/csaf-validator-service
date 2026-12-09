@@ -1,12 +1,23 @@
-import * as schemaTests from '@secvisogram/csaf-validator-lib/schemaTests.js'
-import * as mandatoryTests from '@secvisogram/csaf-validator-lib/mandatoryTests.js'
-import * as optionalTests from '@secvisogram/csaf-validator-lib/optionalTests.js'
-import * as informativeTests from '@secvisogram/csaf-validator-lib/informativeTests.js'
+import { csafVersions, supportByCsafVersion } from './registries.js'
 
 const swaggerInfo = {
   description:
-    'This endpoint is intended to be used to discover all available tests. For each tests it lists the name as well as the preset the test belongs to.',
+    'This endpoint is intended to be used to discover all available tests. For each tests it lists the name as well as the preset the test belongs to. Use the `version` query parameter to select the CSAF version (default `2.0`). The composite 2.1 presets `externalRequestFree` and `nonExternalRequestFree` are not listed because they group tests from several atomic presets. CSAF 2.1 is experimental.',
   summary: 'Retrieve all tests.',
+}
+
+/** @type {import('ajv').JSONSchemaType<import('./getTests/types.js').CsafVersionQuery>} */
+const csafVersionQuerySchema = {
+  type: 'object',
+  properties: {
+    version: {
+      type: 'string',
+      enum: csafVersions,
+      default: '2.0',
+      nullable: true,
+      description: 'The CSAF version (not `document.version`).',
+    },
+  },
 }
 
 /**
@@ -24,6 +35,17 @@ const responseSchema = {
   },
 }
 
+const badRequestSchema = {
+  type: 'object',
+  description: 'The `version` query parameter is not a supported CSAF version.',
+  required: ['statusCode', 'error', 'message'],
+  properties: {
+    statusCode: { type: 'number', enum: [400] },
+    error: { type: 'string' },
+    message: { type: 'string' },
+  },
+}
+
 /**
  * @param {import('fastify').FastifyInstance} fastify
  */
@@ -33,8 +55,10 @@ export default async function (fastify) {
     {
       schema: {
         ...swaggerInfo,
+        querystring: csafVersionQuerySchema,
         response: {
           200: responseSchema,
+          400: badRequestSchema,
         },
       },
     },
@@ -42,29 +66,12 @@ export default async function (fastify) {
     /**
      * @returns {Promise<import('./getTests/types.js').ResponseBody>}
      */
-    async () => {
-      const tests = Object.keys(schemaTests)
-        .map((t) => ({ name: t, preset: 'schema' }))
-        .concat(
-          Object.keys(mandatoryTests).map((t) => ({
-            name: t,
-            preset: 'mandatory',
-          }))
+    async (request) => {
+      const { version = '2.0' } =
+        /** @type {import('./getTests/types.js').CsafVersionQuery} */ (
+          request.query
         )
-        .concat(
-          Object.keys(optionalTests).map((t) => ({
-            name: t,
-            preset: 'optional',
-          }))
-        )
-        .concat(
-          Object.keys(informativeTests).map((t) => ({
-            name: t,
-            preset: 'informative',
-          }))
-        )
-
-      return tests
+      return supportByCsafVersion[version].testList
     }
   )
 }
