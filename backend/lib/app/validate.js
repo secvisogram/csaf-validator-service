@@ -25,7 +25,7 @@ const swaggerInfo = {
 In the 'tests' array, provide at least one entry. Each entry runs either a single named test (type 'test') or a named preset (type 'preset') that expands to a fixed group of tests. \
 Duplicate tests resulting from overlapping entries are automatically removed.
 
-**CSAF version:** The version is taken from \`document.csaf_version\`. Exactly \`"2.1"\` validates against the CSAF 2.1 tests; anything else (missing, \`"2.2"\`, \`"2.1.0"\`, non-strings, ...) is validated against the CSAF 2.0 tests, whose schema test reports an invalid \`csaf_version\`. There is no way to force a version. The version actually used is returned as \`csafVersion\`. Requesting a test or preset that does not exist in the detected version results in HTTP 400.
+**CSAF version:** The version is read from the submitted CSAF document at the JSON pointer \`/document/csaf_version\` (the \`csaf_version\` of the \`document\` object inside the request's \`document\`). Exactly \`"2.1"\` validates against the CSAF 2.1 tests; anything else (missing, \`"2.2"\`, \`"2.1.0"\`, non-strings, ...) is validated against the CSAF 2.0 tests, whose schema test reports an invalid \`csaf_version\`. There is no way to force a version. The version actually used is returned as \`csafVersion\`. Requesting a test or preset that does not exist in the detected version results in HTTP 400.
 
 **Available presets and their contents:**
 - \`schema\` – \`csaf_2_0\` and \`csaf_2_0_strict\` (JSON Schema validation; strict variant disallows additional properties)
@@ -210,10 +210,11 @@ export default async function (fastify) {
       ]
         .filter(({ unavailable }) => unavailable.length > 0)
         .map(({ kind, unavailable }) => {
-          const names = unavailable.map(({ name }) => `'${name}'`).join(', ')
-          const verb = unavailable.length === 1 ? 'is' : 'are'
+          const uniqueNames = [...new Set(unavailable.map(({ name }) => name))]
+          const names = uniqueNames.map((name) => `'${name}'`).join(', ')
+          const verb = uniqueNames.length === 1 ? 'is' : 'are'
           return `${kind}${
-            unavailable.length === 1 ? '' : 's'
+            uniqueNames.length === 1 ? '' : 's'
           } ${names} ${verb} not available for CSAF version ${csafVersion}`
         })
       if (unavailableMessages.length > 0) {
