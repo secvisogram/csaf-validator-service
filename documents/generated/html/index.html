@@ -183,7 +183,7 @@ font-style: italic;
     <div class="app-desc">This is a service to validate documents against the CSAF standard.</div>
     <div class="app-desc">More information: <a href="https://github.com/secvisogram/csaf-validator-service">https://github.com/secvisogram/csaf-validator-service</a></div>
     <div class="app-desc">Contact Info: <a href="secvisogram@bsi.bund.de">secvisogram@bsi.bund.de</a></div>
-    <div class="app-desc">Version: 3.0.7</div>
+    <div class="app-desc">Version: 3.1.0</div>
     <div class="app-desc">BasePath:</div>
     <div class="license-info">Apache-2.0</div>
     <div class="license-url">https://github.com/secvisogram/csaf-validator-service/blob/main/LICENSE</div>
@@ -206,12 +206,18 @@ font-style: italic;
     <a class="up" href="#__Methods">Up</a>
     <pre class="get"><code class="huge"><span class="http-method">get</span> /api/v1/tests</code></pre></div>
     <div class="method-summary">Retrieve all tests. (<span class="nickname">apiV1TestsGet</span>)</div>
-    <div class="method-notes">This endpoint is intended to be used to discover all available tests. For each tests it lists the name as well as the preset the test belongs to.</div>
+    <div class="method-notes">This endpoint is intended to be used to discover all available tests. For each tests it lists the name as well as the preset the test belongs to. Use the <code>version</code> query parameter to select the CSAF version (default <code>2.0</code>). The composite 2.1 presets <code>externalRequestFree</code> and <code>nonExternalRequestFree</code> are not listed because they group tests from several atomic presets. CSAF 2.1 is experimental.</div>
 
 
 
 
 
+    <h3 class="field-label">Query parameters</h3>
+    <div class="field-items">
+      <div class="param">version (optional)</div>
+
+      <div class="param-desc"><span class="param-type">Query Parameter</span> &mdash; The CSAF version (not <code>document.version</code>). default: 2.0 </div>
+    </div>  <!-- field-items -->
 
 
     <h3 class="field-label">Return type</h3>
@@ -231,6 +237,13 @@ font-style: italic;
   "name" : "name",
   "preset" : "preset"
 } ]</code></pre>
+    <h3 class="field-label">Example data</h3>
+    <div class="example-data-content-type">Content-Type: application/json</div>
+    <pre class="example"><code>{
+  "statusCode" : 0.8008281904610115,
+  "error" : "error",
+  "message" : "message"
+}</code></pre>
 
     <h3 class="field-label">Produces</h3>
     This API call produces the following media types according to the <span class="header">Accept</span> request header;
@@ -243,6 +256,9 @@ font-style: italic;
     <h4 class="field-label">200</h4>
     Default Response
         
+    <h4 class="field-label">400</h4>
+    The <code>version</code> query parameter is not a supported CSAF version.
+        <a href="#_api_v1_tests_get_400_response">_api_v1_tests_get_400_response</a>
   </div> <!-- method -->
   <hr/>
   <div class="method"><a name="apiV1ValidatePost"/>
@@ -251,6 +267,7 @@ font-style: italic;
     <pre class="post"><code class="huge"><span class="http-method">post</span> /api/v1/validate</code></pre></div>
     <div class="method-summary">Validate document. (<span class="nickname">apiV1ValidatePost</span>)</div>
     <div class="method-notes"><p>This endpoint validates a CSAF document against a selected set of tests. In the 'tests' array, provide at least one entry. Each entry runs either a single named test (type 'test') or a named preset (type 'preset') that expands to a fixed group of tests. Duplicate tests resulting from overlapping entries are automatically removed.</p>
+<p><strong>CSAF version:</strong> The version is read from the submitted CSAF document at the JSON pointer <code>/document/csaf_version</code> (the <code>csaf_version</code> of the <code>document</code> object inside the request's <code>document</code>). Exactly <code>&quot;2.1&quot;</code> validates against the CSAF 2.1 tests; anything else (missing, <code>&quot;2.2&quot;</code>, <code>&quot;2.1.0&quot;</code>, non-strings, ...) is validated against the CSAF 2.0 tests, whose schema test reports an invalid <code>csaf_version</code>. There is no way to force a version. The version actually used is returned as <code>csafVersion</code>. Requesting a test or preset that does not exist in the detected version results in HTTP 400.</p>
 <p><strong>Available presets and their contents:</strong></p>
 <ul>
 <li><code>schema</code> – <code>csaf_2_0</code> and <code>csaf_2_0_strict</code> (JSON Schema validation; strict variant disallows additional properties)</li>
@@ -261,6 +278,7 @@ font-style: italic;
 <li><code>extended</code> – everything in <code>basic</code> plus all optional tests</li>
 <li><code>full</code> – everything in <code>extended</code> plus all informative tests</li>
 </ul>
+<p><strong>CSAF 2.1 presets (experimental):</strong> <code>schema</code>, <code>mandatory</code>, <code>recommended</code> (2.1 name of the optional tests), <code>informative</code>, <code>basic</code>, <code>extended</code>, <code>full</code>, <code>externalRequestFree</code> (<code>basic</code> plus the recommended and informative tests except 6.2.55, 6.3.6, 6.3.7 and 6.3.24) and <code>nonExternalRequestFree</code> (only those four tests). <code>optional</code> exists for CSAF 2.0 only; <code>recommended</code>, <code>externalRequestFree</code> and <code>nonExternalRequestFree</code> exist for CSAF 2.1 only. The two request-based presets contain only the tests the csaf-validator-lib implements. See the <a href="https://github.com/secvisogram/csaf-validator-lib#known-issues">known gaps</a> of the library.</p>
 <p>Use <code>GET /api/v1/tests</code> to retrieve a list of all individual test names and the atomic preset each belongs to.</p>
 </div>
 
@@ -293,6 +311,7 @@ font-style: italic;
     <h3 class="field-label">Example data</h3>
     <div class="example-data-content-type">Content-Type: application/json</div>
     <pre class="example"><code>{
+  "csafVersion" : "2.0",
   "isValid" : true,
   "tests" : [ {
     "errors" : [ {
@@ -344,6 +363,13 @@ font-style: italic;
     "name" : "name"
   } ]
 }</code></pre>
+    <h3 class="field-label">Example data</h3>
+    <div class="example-data-content-type">Content-Type: application/json</div>
+    <pre class="example"><code>{
+  "statusCode" : 0.8008281904610115,
+  "error" : "error",
+  "message" : "message"
+}</code></pre>
 
     <h3 class="field-label">Produces</h3>
     This API call produces the following media types according to the <span class="header">Accept</span> request header;
@@ -356,6 +382,9 @@ font-style: italic;
     <h4 class="field-label">200</h4>
     Default Response
         <a href="#_api_v1_validate_post_200_response">_api_v1_validate_post_200_response</a>
+    <h4 class="field-label">400</h4>
+    A requested test or preset does not exist in the CSAF version detected from the document.
+        <a href="#_api_v1_validate_post_400_response">_api_v1_validate_post_400_response</a>
   </div> <!-- method -->
   <hr/>
 
@@ -365,10 +394,12 @@ font-style: italic;
   <h3>Table of Contents</h3>
   <ol>
     <li><a href="#_api_v1_tests_get_200_response_inner"><code>_api_v1_tests_get_200_response_inner</code> - </a></li>
+    <li><a href="#_api_v1_tests_get_400_response"><code>_api_v1_tests_get_400_response</code> - </a></li>
     <li><a href="#_api_v1_validate_post_200_response"><code>_api_v1_validate_post_200_response</code> - </a></li>
     <li><a href="#_api_v1_validate_post_200_response_tests_inner"><code>_api_v1_validate_post_200_response_tests_inner</code> - </a></li>
     <li><a href="#_api_v1_validate_post_200_response_tests_inner_errors_inner"><code>_api_v1_validate_post_200_response_tests_inner_errors_inner</code> - </a></li>
     <li><a href="#_api_v1_validate_post_200_response_tests_inner_warnings_inner"><code>_api_v1_validate_post_200_response_tests_inner_warnings_inner</code> - </a></li>
+    <li><a href="#_api_v1_validate_post_400_response"><code>_api_v1_validate_post_400_response</code> - </a></li>
     <li><a href="#_api_v1_validate_post_request"><code>_api_v1_validate_post_request</code> - </a></li>
     <li><a href="#_api_v1_validate_post_request_tests_inner"><code>_api_v1_validate_post_request_tests_inner</code> - </a></li>
     <li><a href="#_api_v1_validate_post_request_tests_inner_oneOf"><code>_api_v1_validate_post_request_tests_inner_oneOf</code> - </a></li>
@@ -384,10 +415,24 @@ font-style: italic;
     </div>  <!-- field-items -->
   </div>
   <div class="model">
+    <h3><a name="_api_v1_tests_get_400_response"><code>_api_v1_tests_get_400_response</code> - </a> <a class="up" href="#__Models">Up</a></h3>
+    <div class='model-description'>The <code>version</code> query parameter is not a supported CSAF version.</div>
+    <div class="field-items">
+      <div class="param">statusCode </div><div class="param-desc"><span class="param-type"><a href="#number">BigDecimal</a></span>  </div>
+        <div class="param-enum-header">Enum:</div>
+        <div class="param-enum">400</div>
+<div class="param">error </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
+<div class="param">message </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
+    </div>  <!-- field-items -->
+  </div>
+  <div class="model">
     <h3><a name="_api_v1_validate_post_200_response"><code>_api_v1_validate_post_200_response</code> - </a> <a class="up" href="#__Models">Up</a></h3>
     <div class='model-description'></div>
     <div class="field-items">
-      <div class="param">isValid </div><div class="param-desc"><span class="param-type"><a href="#boolean">Boolean</a></span> The logical AND of all per-test <code>isValid</code> flags. Only <code>false</code> when at least one test produced errors (i.e. a schema validation or mandatory test, section 6.1, failed). A document that only triggers optional warnings (section 6.2) or informative findings (section 6.3) will still return <code>isValid: true</code>. </div>
+      <div class="param">csafVersion </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span> The CSAF version the document was validated against. Documents without a supported <code>csaf_version</code> are validated as <code>2.0</code>. </div>
+        <div class="param-enum-header">Enum:</div>
+        <div class="param-enum">2.0</div><div class="param-enum">2.1</div>
+<div class="param">isValid </div><div class="param-desc"><span class="param-type"><a href="#boolean">Boolean</a></span> The logical AND of all per-test <code>isValid</code> flags. Only <code>false</code> when at least one test produced errors (i.e. a schema validation or mandatory test, section 6.1, failed). A document that only triggers optional warnings (section 6.2) or informative findings (section 6.3) will still return <code>isValid: true</code>. </div>
 <div class="param">tests </div><div class="param-desc"><span class="param-type"><a href="#_api_v1_validate_post_200_response_tests_inner">array[_api_v1_validate_post_200_response_tests_inner]</a></span>  </div>
     </div>  <!-- field-items -->
   </div>
@@ -419,6 +464,17 @@ font-style: italic;
     </div>  <!-- field-items -->
   </div>
   <div class="model">
+    <h3><a name="_api_v1_validate_post_400_response"><code>_api_v1_validate_post_400_response</code> - </a> <a class="up" href="#__Models">Up</a></h3>
+    <div class='model-description'>A requested test or preset does not exist in the CSAF version detected from the document.</div>
+    <div class="field-items">
+      <div class="param">statusCode </div><div class="param-desc"><span class="param-type"><a href="#number">BigDecimal</a></span>  </div>
+        <div class="param-enum-header">Enum:</div>
+        <div class="param-enum">400</div>
+<div class="param">error </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
+<div class="param">message </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
+    </div>  <!-- field-items -->
+  </div>
+  <div class="model">
     <h3><a name="_api_v1_validate_post_request"><code>_api_v1_validate_post_request</code> - </a> <a class="up" href="#__Models">Up</a></h3>
     <div class='model-description'></div>
     <div class="field-items">
@@ -432,7 +488,7 @@ font-style: italic;
     <div class="field-items">
       <div class="param">name </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
         <div class="param-enum-header">Enum:</div>
-        <div class="param-enum">schema</div><div class="param-enum">mandatory</div><div class="param-enum">optional</div><div class="param-enum">informative</div><div class="param-enum">basic</div><div class="param-enum">extended</div><div class="param-enum">full</div>
+        <div class="param-enum">schema</div><div class="param-enum">mandatory</div><div class="param-enum">optional</div><div class="param-enum">informative</div><div class="param-enum">basic</div><div class="param-enum">extended</div><div class="param-enum">full</div><div class="param-enum">recommended</div><div class="param-enum">externalRequestFree</div><div class="param-enum">nonExternalRequestFree</div>
 <div class="param">type </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
         <div class="param-enum-header">Enum:</div>
         <div class="param-enum">test</div><div class="param-enum">preset</div>
@@ -444,7 +500,7 @@ font-style: italic;
     <div class="field-items">
       <div class="param">name </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
         <div class="param-enum-header">Enum:</div>
-        <div class="param-enum">csaf_2_0</div><div class="param-enum">csaf_2_0_strict</div><div class="param-enum">mandatoryTest_6_1_1</div><div class="param-enum">mandatoryTest_6_1_10</div><div class="param-enum">mandatoryTest_6_1_11</div><div class="param-enum">mandatoryTest_6_1_12</div><div class="param-enum">mandatoryTest_6_1_13</div><div class="param-enum">mandatoryTest_6_1_14</div><div class="param-enum">mandatoryTest_6_1_15</div><div class="param-enum">mandatoryTest_6_1_16</div><div class="param-enum">mandatoryTest_6_1_17</div><div class="param-enum">mandatoryTest_6_1_18</div><div class="param-enum">mandatoryTest_6_1_19</div><div class="param-enum">mandatoryTest_6_1_2</div><div class="param-enum">mandatoryTest_6_1_20</div><div class="param-enum">mandatoryTest_6_1_21</div><div class="param-enum">mandatoryTest_6_1_22</div><div class="param-enum">mandatoryTest_6_1_23</div><div class="param-enum">mandatoryTest_6_1_24</div><div class="param-enum">mandatoryTest_6_1_25</div><div class="param-enum">mandatoryTest_6_1_26</div><div class="param-enum">mandatoryTest_6_1_27_1</div><div class="param-enum">mandatoryTest_6_1_27_10</div><div class="param-enum">mandatoryTest_6_1_27_11</div><div class="param-enum">mandatoryTest_6_1_27_2</div><div class="param-enum">mandatoryTest_6_1_27_3</div><div class="param-enum">mandatoryTest_6_1_27_4</div><div class="param-enum">mandatoryTest_6_1_27_5</div><div class="param-enum">mandatoryTest_6_1_27_6</div><div class="param-enum">mandatoryTest_6_1_27_7</div><div class="param-enum">mandatoryTest_6_1_27_8</div><div class="param-enum">mandatoryTest_6_1_27_9</div><div class="param-enum">mandatoryTest_6_1_28</div><div class="param-enum">mandatoryTest_6_1_29</div><div class="param-enum">mandatoryTest_6_1_3</div><div class="param-enum">mandatoryTest_6_1_30</div><div class="param-enum">mandatoryTest_6_1_31</div><div class="param-enum">mandatoryTest_6_1_32</div><div class="param-enum">mandatoryTest_6_1_33</div><div class="param-enum">mandatoryTest_6_1_4</div><div class="param-enum">mandatoryTest_6_1_5</div><div class="param-enum">mandatoryTest_6_1_6</div><div class="param-enum">mandatoryTest_6_1_7</div><div class="param-enum">mandatoryTest_6_1_8</div><div class="param-enum">mandatoryTest_6_1_9</div><div class="param-enum">optionalTest_6_2_1</div><div class="param-enum">optionalTest_6_2_10</div><div class="param-enum">optionalTest_6_2_11</div><div class="param-enum">optionalTest_6_2_12</div><div class="param-enum">optionalTest_6_2_13</div><div class="param-enum">optionalTest_6_2_14</div><div class="param-enum">optionalTest_6_2_15</div><div class="param-enum">optionalTest_6_2_16</div><div class="param-enum">optionalTest_6_2_17</div><div class="param-enum">optionalTest_6_2_18</div><div class="param-enum">optionalTest_6_2_19</div><div class="param-enum">optionalTest_6_2_2</div><div class="param-enum">optionalTest_6_2_20</div><div class="param-enum">optionalTest_6_2_3</div><div class="param-enum">optionalTest_6_2_4</div><div class="param-enum">optionalTest_6_2_5</div><div class="param-enum">optionalTest_6_2_6</div><div class="param-enum">optionalTest_6_2_7</div><div class="param-enum">optionalTest_6_2_8</div><div class="param-enum">optionalTest_6_2_9</div><div class="param-enum">informativeTest_6_3_1</div><div class="param-enum">informativeTest_6_3_10</div><div class="param-enum">informativeTest_6_3_11</div><div class="param-enum">informativeTest_6_3_2</div><div class="param-enum">informativeTest_6_3_3</div><div class="param-enum">informativeTest_6_3_4</div><div class="param-enum">informativeTest_6_3_5</div><div class="param-enum">informativeTest_6_3_6</div><div class="param-enum">informativeTest_6_3_7</div><div class="param-enum">informativeTest_6_3_8</div><div class="param-enum">informativeTest_6_3_9</div>
+        <div class="param-enum">csaf_2_0</div><div class="param-enum">csaf_2_0_strict</div><div class="param-enum">mandatoryTest_6_1_1</div><div class="param-enum">mandatoryTest_6_1_10</div><div class="param-enum">mandatoryTest_6_1_11</div><div class="param-enum">mandatoryTest_6_1_12</div><div class="param-enum">mandatoryTest_6_1_13</div><div class="param-enum">mandatoryTest_6_1_14</div><div class="param-enum">mandatoryTest_6_1_15</div><div class="param-enum">mandatoryTest_6_1_16</div><div class="param-enum">mandatoryTest_6_1_17</div><div class="param-enum">mandatoryTest_6_1_18</div><div class="param-enum">mandatoryTest_6_1_19</div><div class="param-enum">mandatoryTest_6_1_2</div><div class="param-enum">mandatoryTest_6_1_20</div><div class="param-enum">mandatoryTest_6_1_21</div><div class="param-enum">mandatoryTest_6_1_22</div><div class="param-enum">mandatoryTest_6_1_23</div><div class="param-enum">mandatoryTest_6_1_24</div><div class="param-enum">mandatoryTest_6_1_25</div><div class="param-enum">mandatoryTest_6_1_26</div><div class="param-enum">mandatoryTest_6_1_27_1</div><div class="param-enum">mandatoryTest_6_1_27_10</div><div class="param-enum">mandatoryTest_6_1_27_11</div><div class="param-enum">mandatoryTest_6_1_27_2</div><div class="param-enum">mandatoryTest_6_1_27_3</div><div class="param-enum">mandatoryTest_6_1_27_4</div><div class="param-enum">mandatoryTest_6_1_27_5</div><div class="param-enum">mandatoryTest_6_1_27_6</div><div class="param-enum">mandatoryTest_6_1_27_7</div><div class="param-enum">mandatoryTest_6_1_27_8</div><div class="param-enum">mandatoryTest_6_1_27_9</div><div class="param-enum">mandatoryTest_6_1_28</div><div class="param-enum">mandatoryTest_6_1_29</div><div class="param-enum">mandatoryTest_6_1_3</div><div class="param-enum">mandatoryTest_6_1_30</div><div class="param-enum">mandatoryTest_6_1_31</div><div class="param-enum">mandatoryTest_6_1_32</div><div class="param-enum">mandatoryTest_6_1_33</div><div class="param-enum">mandatoryTest_6_1_4</div><div class="param-enum">mandatoryTest_6_1_5</div><div class="param-enum">mandatoryTest_6_1_6</div><div class="param-enum">mandatoryTest_6_1_7</div><div class="param-enum">mandatoryTest_6_1_8</div><div class="param-enum">mandatoryTest_6_1_9</div><div class="param-enum">optionalTest_6_2_1</div><div class="param-enum">optionalTest_6_2_10</div><div class="param-enum">optionalTest_6_2_11</div><div class="param-enum">optionalTest_6_2_12</div><div class="param-enum">optionalTest_6_2_13</div><div class="param-enum">optionalTest_6_2_14</div><div class="param-enum">optionalTest_6_2_15</div><div class="param-enum">optionalTest_6_2_16</div><div class="param-enum">optionalTest_6_2_17</div><div class="param-enum">optionalTest_6_2_18</div><div class="param-enum">optionalTest_6_2_19</div><div class="param-enum">optionalTest_6_2_2</div><div class="param-enum">optionalTest_6_2_20</div><div class="param-enum">optionalTest_6_2_3</div><div class="param-enum">optionalTest_6_2_4</div><div class="param-enum">optionalTest_6_2_5</div><div class="param-enum">optionalTest_6_2_6</div><div class="param-enum">optionalTest_6_2_7</div><div class="param-enum">optionalTest_6_2_8</div><div class="param-enum">optionalTest_6_2_9</div><div class="param-enum">informativeTest_6_3_1</div><div class="param-enum">informativeTest_6_3_10</div><div class="param-enum">informativeTest_6_3_11</div><div class="param-enum">informativeTest_6_3_2</div><div class="param-enum">informativeTest_6_3_3</div><div class="param-enum">informativeTest_6_3_4</div><div class="param-enum">informativeTest_6_3_5</div><div class="param-enum">informativeTest_6_3_6</div><div class="param-enum">informativeTest_6_3_7</div><div class="param-enum">informativeTest_6_3_8</div><div class="param-enum">informativeTest_6_3_9</div><div class="param-enum">csaf_2_1</div><div class="param-enum">csaf_2_1_strict</div><div class="param-enum">mandatoryTest_6_1_27_12</div><div class="param-enum">mandatoryTest_6_1_27_13</div><div class="param-enum">mandatoryTest_6_1_27_14</div><div class="param-enum">mandatoryTest_6_1_27_15</div><div class="param-enum">mandatoryTest_6_1_27_16</div><div class="param-enum">mandatoryTest_6_1_27_17</div><div class="param-enum">mandatoryTest_6_1_27_18</div><div class="param-enum">mandatoryTest_6_1_27_19</div><div class="param-enum">mandatoryTest_6_1_27_20</div><div class="param-enum">mandatoryTest_6_1_34</div><div class="param-enum">mandatoryTest_6_1_35</div><div class="param-enum">mandatoryTest_6_1_36</div><div class="param-enum">mandatoryTest_6_1_37</div><div class="param-enum">mandatoryTest_6_1_38</div><div class="param-enum">mandatoryTest_6_1_39</div><div class="param-enum">mandatoryTest_6_1_40</div><div class="param-enum">mandatoryTest_6_1_41</div><div class="param-enum">mandatoryTest_6_1_42</div><div class="param-enum">mandatoryTest_6_1_43</div><div class="param-enum">mandatoryTest_6_1_44</div><div class="param-enum">mandatoryTest_6_1_45</div><div class="param-enum">mandatoryTest_6_1_46</div><div class="param-enum">mandatoryTest_6_1_47</div><div class="param-enum">mandatoryTest_6_1_48</div><div class="param-enum">mandatoryTest_6_1_49</div><div class="param-enum">mandatoryTest_6_1_50</div><div class="param-enum">mandatoryTest_6_1_51</div><div class="param-enum">mandatoryTest_6_1_52</div><div class="param-enum">mandatoryTest_6_1_53</div><div class="param-enum">mandatoryTest_6_1_54</div><div class="param-enum">mandatoryTest_6_1_55</div><div class="param-enum">mandatoryTest_6_1_56</div><div class="param-enum">mandatoryTest_6_1_57</div><div class="param-enum">mandatoryTest_6_1_58</div><div class="param-enum">mandatoryTest_6_1_59</div><div class="param-enum">mandatoryTest_6_1_60_1</div><div class="param-enum">mandatoryTest_6_1_61</div><div class="param-enum">mandatoryTest_6_1_62</div><div class="param-enum">mandatoryTest_6_1_63</div><div class="param-enum">mandatoryTest_6_1_64_1</div><div class="param-enum">mandatoryTest_6_1_64_10</div><div class="param-enum">mandatoryTest_6_1_64_11</div><div class="param-enum">mandatoryTest_6_1_64_12</div><div class="param-enum">mandatoryTest_6_1_64_13</div><div class="param-enum">mandatoryTest_6_1_64_2</div><div class="param-enum">mandatoryTest_6_1_64_3</div><div class="param-enum">mandatoryTest_6_1_64_4</div><div class="param-enum">mandatoryTest_6_1_64_5</div><div class="param-enum">mandatoryTest_6_1_64_6</div><div class="param-enum">mandatoryTest_6_1_64_7</div><div class="param-enum">mandatoryTest_6_1_64_8</div><div class="param-enum">mandatoryTest_6_1_64_9</div><div class="param-enum">mandatoryTest_6_1_65_1</div><div class="param-enum">mandatoryTest_6_1_65_2</div><div class="param-enum">mandatoryTest_6_1_66</div><div class="param-enum">recommendedTest_6_2_1</div><div class="param-enum">recommendedTest_6_2_10</div><div class="param-enum">recommendedTest_6_2_11</div><div class="param-enum">recommendedTest_6_2_12</div><div class="param-enum">recommendedTest_6_2_13</div><div class="param-enum">recommendedTest_6_2_14</div><div class="param-enum">recommendedTest_6_2_15</div><div class="param-enum">recommendedTest_6_2_16</div><div class="param-enum">recommendedTest_6_2_17</div><div class="param-enum">recommendedTest_6_2_18</div><div class="param-enum">recommendedTest_6_2_19</div><div class="param-enum">recommendedTest_6_2_2</div><div class="param-enum">recommendedTest_6_2_21</div><div class="param-enum">recommendedTest_6_2_22</div><div class="param-enum">recommendedTest_6_2_23</div><div class="param-enum">recommendedTest_6_2_24</div><div class="param-enum">recommendedTest_6_2_25</div><div class="param-enum">recommendedTest_6_2_26</div><div class="param-enum">recommendedTest_6_2_27</div><div class="param-enum">recommendedTest_6_2_28</div><div class="param-enum">recommendedTest_6_2_29</div><div class="param-enum">recommendedTest_6_2_3</div><div class="param-enum">recommendedTest_6_2_30</div><div class="param-enum">recommendedTest_6_2_31</div><div class="param-enum">recommendedTest_6_2_32</div><div class="param-enum">recommendedTest_6_2_33</div><div class="param-enum">recommendedTest_6_2_34</div><div class="param-enum">recommendedTest_6_2_35</div><div class="param-enum">recommendedTest_6_2_36</div><div class="param-enum">recommendedTest_6_2_37</div><div class="param-enum">recommendedTest_6_2_38</div><div class="param-enum">recommendedTest_6_2_39_1</div><div class="param-enum">recommendedTest_6_2_39_10</div><div class="param-enum">recommendedTest_6_2_39_11</div><div class="param-enum">recommendedTest_6_2_39_12</div><div class="param-enum">recommendedTest_6_2_39_13</div><div class="param-enum">recommendedTest_6_2_39_2</div><div class="param-enum">recommendedTest_6_2_39_3</div><div class="param-enum">recommendedTest_6_2_39_4</div><div class="param-enum">recommendedTest_6_2_39_5</div><div class="param-enum">recommendedTest_6_2_39_6</div><div class="param-enum">recommendedTest_6_2_39_7</div><div class="param-enum">recommendedTest_6_2_39_8</div><div class="param-enum">recommendedTest_6_2_39_9</div><div class="param-enum">recommendedTest_6_2_4</div><div class="param-enum">recommendedTest_6_2_40</div><div class="param-enum">recommendedTest_6_2_41</div><div class="param-enum">recommendedTest_6_2_42</div><div class="param-enum">recommendedTest_6_2_43</div><div class="param-enum">recommendedTest_6_2_44</div><div class="param-enum">recommendedTest_6_2_45</div><div class="param-enum">recommendedTest_6_2_46</div><div class="param-enum">recommendedTest_6_2_47</div><div class="param-enum">recommendedTest_6_2_48</div><div class="param-enum">recommendedTest_6_2_49</div><div class="param-enum">recommendedTest_6_2_5</div><div class="param-enum">recommendedTest_6_2_50_1</div><div class="param-enum">recommendedTest_6_2_50_2</div><div class="param-enum">recommendedTest_6_2_50_3</div><div class="param-enum">recommendedTest_6_2_52</div><div class="param-enum">recommendedTest_6_2_53</div><div class="param-enum">recommendedTest_6_2_54_3</div><div class="param-enum">recommendedTest_6_2_55</div><div class="param-enum">recommendedTest_6_2_56_1</div><div class="param-enum">recommendedTest_6_2_56_2</div><div class="param-enum">recommendedTest_6_2_56_3</div><div class="param-enum">recommendedTest_6_2_56_4</div><div class="param-enum">recommendedTest_6_2_56_5</div><div class="param-enum">recommendedTest_6_2_57</div><div class="param-enum">recommendedTest_6_2_6</div><div class="param-enum">recommendedTest_6_2_7</div><div class="param-enum">recommendedTest_6_2_8</div><div class="param-enum">recommendedTest_6_2_9</div><div class="param-enum">informativeTest_6_3_12</div><div class="param-enum">informativeTest_6_3_14</div><div class="param-enum">informativeTest_6_3_15</div><div class="param-enum">informativeTest_6_3_16</div><div class="param-enum">informativeTest_6_3_17</div><div class="param-enum">informativeTest_6_3_18</div><div class="param-enum">informativeTest_6_3_19_1</div><div class="param-enum">informativeTest_6_3_19_2</div><div class="param-enum">informativeTest_6_3_19_3</div><div class="param-enum">informativeTest_6_3_19_4</div><div class="param-enum">informativeTest_6_3_19_5</div><div class="param-enum">informativeTest_6_3_20</div><div class="param-enum">informativeTest_6_3_21_1</div><div class="param-enum">informativeTest_6_3_21_3</div><div class="param-enum">informativeTest_6_3_21_4</div><div class="param-enum">informativeTest_6_3_21_5</div><div class="param-enum">informativeTest_6_3_21_6</div><div class="param-enum">informativeTest_6_3_21_7</div><div class="param-enum">informativeTest_6_3_21_8</div><div class="param-enum">informativeTest_6_3_21_9</div><div class="param-enum">informativeTest_6_3_22</div><div class="param-enum">informativeTest_6_3_23_1</div><div class="param-enum">informativeTest_6_3_23_2</div><div class="param-enum">informativeTest_6_3_24</div><div class="param-enum">informativeTest_6_3_25</div><div class="param-enum">informativeTest_6_3_26_1</div><div class="param-enum">informativeTest_6_3_26_2</div><div class="param-enum">informativeTest_6_3_26_3</div><div class="param-enum">informativeTest_6_3_26_4</div>
 <div class="param">type </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
         <div class="param-enum-header">Enum:</div>
         <div class="param-enum">test</div>
@@ -456,7 +512,7 @@ font-style: italic;
     <div class="field-items">
       <div class="param">name </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
         <div class="param-enum-header">Enum:</div>
-        <div class="param-enum">schema</div><div class="param-enum">mandatory</div><div class="param-enum">optional</div><div class="param-enum">informative</div><div class="param-enum">basic</div><div class="param-enum">extended</div><div class="param-enum">full</div>
+        <div class="param-enum">schema</div><div class="param-enum">mandatory</div><div class="param-enum">optional</div><div class="param-enum">informative</div><div class="param-enum">basic</div><div class="param-enum">extended</div><div class="param-enum">full</div><div class="param-enum">recommended</div><div class="param-enum">externalRequestFree</div><div class="param-enum">nonExternalRequestFree</div>
 <div class="param">type </div><div class="param-desc"><span class="param-type"><a href="#string">String</a></span>  </div>
         <div class="param-enum-header">Enum:</div>
         <div class="param-enum">preset</div>
